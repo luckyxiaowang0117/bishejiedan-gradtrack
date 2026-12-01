@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getGraduationYears: (userId) => ipcRenderer.invoke('orders:graduationYears', userId),
   listOrders: (userId, search, orderType, graduationYear, sortMode) => ipcRenderer.invoke('orders:list', userId, search, orderType, graduationYear, sortMode),
   getOrder: (userId, id) => ipcRenderer.invoke('orders:get', userId, id),
+  getOrderNote: (userId, id) => ipcRenderer.invoke('orders:getNote', userId, id),
+  saveOrderNote: (userId, id, draft) => ipcRenderer.invoke('orders:saveNote', userId, id, draft),
   getDistinctValues: (userId, field) => ipcRenderer.invoke('orders:distinctValues', userId, field),
   removeHistoryValue: (userId, field, value) => ipcRenderer.invoke('orders:removeHistoryValue', userId, field, value),
   createOrder: (data) => ipcRenderer.invoke('orders:create', data),

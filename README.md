@@ -4,7 +4,7 @@
 
 ## 当前版本
 
-- 应用版本：`6.5.4`
+- 正式版：`6.5.5`
 - 技术栈：`Vue 3`、`Vite`、`Electron`、`better-sqlite3`
 
 ## 开发命令
@@ -15,6 +15,13 @@ npm run dev
 npm run build:mac -- --arm64
 npm run build:win
 ```
+
+## 6.5.5 更新说明
+
+- 在右侧订单信息区添加备注，可查看、编辑和清空当前备注。
+- 备注随订单同步。导入另一台设备的备注后可接着编辑，清空后同步到另一台设备显示「暂无备注」。
+
+macOS Apple 芯片版安装包见 [v6.5.5 GitHub Release](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/tag/v6.5.5)。
 
 ## 6.5.4 更新说明
 

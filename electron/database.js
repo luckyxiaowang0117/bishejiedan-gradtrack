@@ -67,6 +67,14 @@ function createTables() {
       FOREIGN KEY (orderId) REFERENCES Orders(id)
     );
 
+    CREATE TABLE IF NOT EXISTS OrderNoteVersions (
+      orderId INTEGER NOT NULL REFERENCES Orders(id) ON DELETE CASCADE,
+      versionId TEXT NOT NULL,
+      content TEXT NOT NULL,
+      parents TEXT NOT NULL,
+      PRIMARY KEY (orderId, versionId)
+    );
+
     CREATE TABLE IF NOT EXISTS FeedbackItems (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       revisionId INTEGER NOT NULL,

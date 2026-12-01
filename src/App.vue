@@ -57,7 +57,7 @@
       @open-settings="openSettings()"
       @open-account-settings="openSettings('account')"
       @switch-account="openAccountSwitch()"
-      @open-stats="showStats = true"
+      @open-stats="openStats"
       @logout="handleLogout"
     />
 
@@ -93,6 +93,7 @@
       <OrderPanel
         v-else-if="selectedOrder"
         :key="selectedOrder.id"
+        ref="orderPanel"
         :order="selectedOrder"
         :current-user="currentUser"
         :default-info-expanded="orderInfoDefaultExpanded"
@@ -253,6 +254,7 @@ function getCurrentGraduationYear() {
 
 const allOrders = ref([])
 const selectedOrderId = ref(null)
+const orderPanel = ref(null)
 const statsOrder = ref(null)
 let statsOrderRequest = 0
 const filter = ref('all')
@@ -812,6 +814,7 @@ function openAccountSwitch(name = '') {
 }
 
 async function confirmLeavingAccount() {
+  if (orderPanel.value && !await orderPanel.value.confirmLeavingNote()) return false
   if (![...accountWork].some(read => read().draft)) return true
   try {
     await ElMessageBox.confirm('当前订单有未保存的修改意见或附件。可以返回保存，或放弃这些修改后继续。', '未保存的修改', {
@@ -926,11 +929,18 @@ function onOrderDeleted() {
   loadOrders()
 }
 
-function handleSelectOrder(id) {
+async function openStats() {
+  if (orderPanel.value && !await orderPanel.value.confirmLeavingNote()) return
+  showStats.value = true
+}
+
+async function handleSelectOrder(id) {
+  if (selectedOrderId.value !== id && orderPanel.value && !await orderPanel.value.confirmLeavingNote()) return false
   ++statsOrderRequest
   statsOrder.value = null
   showStats.value = false
   selectedOrderId.value = id
+  return true
 }
 
 async function handleStatsOrder(id) {
@@ -949,8 +959,7 @@ async function handleStatsOrder(id) {
       ElMessage.warning('这笔订单已不存在')
       return
     }
-    handleSelectOrder(id)
-    statsOrder.value = order
+    if (await handleSelectOrder(id)) statsOrder.value = order
   } catch {
     if (request === statsOrderRequest && showStats.value) ElMessage.error('无法打开这笔订单')
   }

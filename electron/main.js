@@ -3,6 +3,9 @@ const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
 const { initDatabase, getDb } = require('./database')
+const {
+  ORDER_NOTE_ENTITY, normalizeOrderNote, isOrderNoteVersion, getNoteVersions, getNoteHeads, storeNoteVersion, importNoteVersions,
+} = require('./orderNotes')
 
 const isMac = process.platform === 'darwin'
 let mainWindow
@@ -1120,6 +1123,34 @@ function registerIpcHandlers() {
     })
   }
 
+  function recordOrderNoteSyncEvent(order, version) {
+    insertSyncEvent({
+      userId: order.userId,
+      entityType: ORDER_NOTE_ENTITY,
+      entityUuid: order.syncUuid,
+      action: 'update',
+      summaryType: 'order_updated',
+      summaryLabel: order.title || '未命名订单',
+      summaryExtra: '备注',
+      payload: { version },
+    })
+  }
+
+  function getOrderNoteState(order, heads = getNoteHeads(getNoteVersions(db, order.id))) {
+    // Use the same current version on every device when independent edits have not been superseded.
+    const current = heads.reduce((selected, head) => !selected || head.id < selected.id ? head : selected, null)
+    const pending = db.prepare(`
+      SELECT 1 FROM SyncEvents
+      WHERE userId = ? AND entityType = ? AND entityUuid = ? AND exportedAt IS NULL
+      LIMIT 1
+    `).get(order.userId, ORDER_NOTE_ENTITY, order.syncUuid)
+    return {
+      content: current?.content ?? '',
+      versionIds: heads.map(head => head.id),
+      pending: !!pending,
+    }
+  }
+
   function recordRevisionSyncEvent(action, revisionRow, changedFields = []) {
     if (!revisionRow?.userId || !revisionRow?.syncUuid) return
     insertSyncEvent({
@@ -1194,6 +1225,8 @@ function registerIpcHandlers() {
             pushGroup('amount_changed', '金额变动', payload.order?.title || row.summaryLabel)
           }
         }
+      } else if (row.entityType === ORDER_NOTE_ENTITY) {
+        pushGroup('order_updated', '修改订单', `${row.summaryLabel}（备注）`)
       } else if (row.entityType === 'revision') {
         pushGroup('revision_changed', '修改节点变更', row.summaryLabel)
       } else if (row.entityType === 'feedback') {
@@ -1534,10 +1567,15 @@ function registerIpcHandlers() {
     return listSyncEventFiles(eventsDir).length > 0
   }
 
+  function countLocalOrderSyncHistory(userId) {
+    return db.prepare(`
+      SELECT COUNT(*) AS count FROM SyncEvents
+      WHERE userId = ? AND deviceId = ? AND entityType != ?
+    `).get(userId, getSyncDeviceId(), ORDER_NOTE_ENTITY).count
+  }
+
   function seedBaselineSyncEvents(userId) {
-    const deviceId = getSyncDeviceId()
-    const existingCount = db.prepare('SELECT COUNT(*) AS c FROM SyncEvents WHERE userId = ? AND deviceId = ?').get(userId, deviceId).c
-    if (existingCount > 0) return 0
+    if (countLocalOrderSyncHistory(userId) > 0) return 0
     const orders = db.prepare('SELECT * FROM Orders WHERE userId = ? ORDER BY id ASC').all(userId)
     let created = 0
     for (const order of orders) {
@@ -1594,10 +1632,22 @@ function registerIpcHandlers() {
     const { eventsDir } = ensureSharedSyncDirs(syncDir)
     const files = listSyncEventFiles(eventsDir)
     const rawEvents = []
+    const notesByOrder = new Map()
+    const syncScope = getUserSyncProfile(userId)?.syncScope
     for (const filePath of files) {
       try {
         const event = JSON.parse(fs.readFileSync(filePath, 'utf8'))
         if (!event?.eventId) continue
+        if (event.entityType === ORDER_NOTE_ENTITY) {
+          // Older builds can acknowledge the envelope without applying its note version.
+          const version = event.payload?.version
+          if (event.syncScope === syncScope && event.action === 'update' && typeof event.entityUuid === 'string' && isOrderNoteVersion(version)) {
+            const versions = notesByOrder.get(event.entityUuid) || []
+            versions.push(version)
+            notesByOrder.set(event.entityUuid, versions)
+          }
+          continue
+        }
         const applied = db.prepare('SELECT eventId FROM AccountSyncAppliedEvents WHERE userId = ? AND eventId = ?').get(userId, event.eventId)
         if (applied) continue
         if (event.deviceId === getSyncDeviceId()) {
@@ -1616,7 +1666,13 @@ function registerIpcHandlers() {
     for (const event of rawEvents) {
       applyIncomingSyncEvent(event, userId, syncDir)
     }
-    return rawEvents.length
+    let importedNotes = 0
+    for (const [orderUuid, versions] of notesByOrder) {
+      const order = getOrderBySyncUuid(orderUuid, userId)
+      // A note can arrive before the order. Retry on the next sync without creating an order.
+      if (order) importedNotes += db.transaction(() => importNoteVersions(db, order.id, versions))()
+    }
+    return rawEvents.length + importedNotes
   }
 
   function getSyncOverview(userId) {
@@ -2172,7 +2228,7 @@ function registerIpcHandlers() {
       const validated = validateSyncDirectory(userId, syncDir)
       if (!validated.success) return validated
       ensureSharedSyncDirs(syncDir)
-      const localEventCount = db.prepare('SELECT COUNT(*) AS c FROM SyncEvents WHERE userId = ? AND deviceId = ?').get(userId, getSyncDeviceId()).c
+      const localEventCount = countLocalOrderSyncHistory(userId)
       if (localEventCount === 0 && !hasAnyRemoteEvent(syncDir)) {
         seedBaselineSyncEvents(userId)
       }
@@ -2211,12 +2267,17 @@ function registerIpcHandlers() {
       : []
     const designTypes = db.prepare('SELECT * FROM DesignTypeDefs ORDER BY sortOrder ASC').all()
     const payload = {
-      formatVersion: 1,
+      formatVersion: 2,
       exportedAt: new Date().toISOString(),
       exportRoot: getRootDirectory(userId),
       user: { id: user.id, username: user.username, syncScope: user.syncScope },
       data: {
         orders,
+        orderNotes: db.prepare(`
+          SELECT n.orderId, n.versionId AS id, n.content, n.parents
+          FROM OrderNoteVersions n JOIN Orders o ON o.id = n.orderId
+          WHERE o.userId = ? ORDER BY n.orderId, n.versionId
+        `).all(userId).map(row => ({ ...row, parents: JSON.parse(row.parents) })),
         revisions,
         feedback,
         designTypes,
@@ -2242,7 +2303,7 @@ function registerIpcHandlers() {
     }
   })
 
-  ipcMain.handle('migration:import', (_, { filePath, newRoot, currentUserId, oldRootOverride }) => {
+  ipcMain.handle('migration:import', (_, { filePath, newRoot, currentUserId, oldRootOverride, allowLegacyNoteLoss }) => {
     if (!filePath || !newRoot || !currentUserId) return { success: false, error: 'INVALID_PARAMS' }
     const fs = require('fs')
     if (!fs.existsSync(filePath)) return { success: false, error: 'FILE_NOT_FOUND' }
@@ -2252,7 +2313,7 @@ function registerIpcHandlers() {
     } catch {
       return { success: false, error: 'INVALID_FILE_FORMAT' }
     }
-    if (!payload || payload.formatVersion !== 1 || !payload.data) {
+    if (!payload?.data || ![1, 2].includes(payload.formatVersion)) {
       return { success: false, error: 'UNSUPPORTED_FORMAT' }
     }
     const oldRoot = String(oldRootOverride || payload.exportRoot || '').trim()
@@ -2262,6 +2323,15 @@ function registerIpcHandlers() {
     if (!currentUser) return { success: false, error: 'USER_NOT_FOUND' }
     const importedSyncScope = payload.user?.syncScope || currentUser.syncScope || buildSyncScopeFromUsername(currentUser.username)
     const importedOrders = Array.isArray(payload.data.orders) ? payload.data.orders : []
+    const importedOrderNotes = payload.formatVersion === 2 ? payload.data.orderNotes : []
+    if (!Array.isArray(importedOrderNotes) || !importedOrderNotes.every(isOrderNoteVersion)) {
+      return { success: false, error: 'INVALID_FILE_FORMAT' }
+    }
+    if (payload.formatVersion === 1 && !allowLegacyNoteLoss && db.prepare(`
+      SELECT 1 FROM OrderNoteVersions n JOIN Orders o ON o.id = n.orderId WHERE o.userId = ? LIMIT 1
+    `).get(currentUserId)) {
+      return { success: false, error: 'LEGACY_MIGRATION_NOTES' }
+    }
     const importedRevisions = Array.isArray(payload.data.revisions) ? payload.data.revisions : []
     const importedFeedback = Array.isArray(payload.data.feedback) ? payload.data.feedback : []
     const importedDesignTypes = Array.isArray(payload.data.designTypes) ? payload.data.designTypes : []
@@ -2351,6 +2421,14 @@ function registerIpcHandlers() {
             })
           }
         }
+      }
+
+      for (const version of importedOrderNotes) {
+        const orderId = orderMap.get(version.orderId)
+        if (!orderId) throw new Error('INVALID_FILE_FORMAT')
+        const order = getOrderById(orderId)
+        const note = { id: version.id, content: normalizeOrderNote(version.content), parents: version.parents }
+        if (storeNoteVersion(db, orderId, note)) recordOrderNoteSyncEvent(order, note)
       }
 
       const revMap = new Map()
@@ -2486,6 +2564,35 @@ function registerIpcHandlers() {
 
   ipcMain.handle('orders:get', (_, userId, id) => {
     return db.prepare('SELECT * FROM Orders WHERE id = ? AND userId = ?').get(id, userId)
+  })
+
+  ipcMain.handle('orders:getNote', (_, userId, id) => {
+    const order = db.prepare('SELECT id, userId, syncUuid FROM Orders WHERE id = ? AND userId = ?').get(id, userId)
+    return order ? getOrderNoteState(order) : null
+  })
+
+  ipcMain.handle('orders:saveNote', (_, userId, id, draft) => {
+    const content = normalizeOrderNote(draft?.content)
+    if (content === null || !Array.isArray(draft?.parents)) return { success: false, error: 'INVALID_NOTE' }
+    return db.transaction(() => {
+      const order = db.prepare('SELECT * FROM Orders WHERE id = ? AND userId = ?').get(id, userId)
+      if (!order?.syncUuid) return { success: false, error: 'ORDER_NOT_FOUND' }
+      const versions = getNoteVersions(db, id)
+      const parents = [...new Set(draft.parents)]
+      const knownIds = new Set(versions.map(version => version.id))
+      if (parents.some(versionId => !knownIds.has(versionId))) return { success: false, error: 'NOTE_BASE_NOT_FOUND' }
+
+      const heads = getNoteHeads(versions)
+      const unchanged = heads.length
+        ? heads.every(head => head.content === content)
+        : content === ''
+      if (unchanged) return { success: true, ...getOrderNoteState(order, heads) }
+
+      const version = { id: makeSyncId(), content, parents }
+      storeNoteVersion(db, id, version)
+      recordOrderNoteSyncEvent(order, version)
+      return { success: true, ...getOrderNoteState(order, getNoteHeads([...versions, version])) }
+    })()
   })
 
   ipcMain.handle('orders:distinctValues', (_, userId, field) => {

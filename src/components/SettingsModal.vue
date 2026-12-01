@@ -984,11 +984,24 @@ async function handleImportMigration() {
   }
   migrationBusy.value = true
   try {
-    const result = await api.importMigration({
+    const params = {
       filePath,
       newRoot,
       currentUserId: props.currentUser.id,
-    })
+    }
+    let result = await api.importMigration(params)
+    if (result.error === 'LEGACY_MIGRATION_NOTES') {
+      try {
+        await ElMessageBox.confirm(
+          '此迁移文件不包含备注。继续导入会覆盖当前账号本机的订单备注。',
+          '旧版迁移文件',
+          { type: 'warning', confirmButtonText: '继续导入', cancelButtonText: '取消' }
+        )
+      } catch {
+        return
+      }
+      result = await api.importMigration({ ...params, allowLegacyNoteLoss: true })
+    }
     if (!result.success) {
       const errorTextMap = {
         INVALID_PARAMS: '导入参数无效',

@@ -117,6 +117,8 @@
             </div>
           </div>
 
+          <OrderNote ref="orderNote" :order="order" :user-id="currentUser.id" />
+
           <!-- Collapse toggle -->
           <div class="collapse-divider">
             <div class="collapse-toggle" @click="infoExpanded = !infoExpanded">
@@ -409,6 +411,7 @@ import { designStatusClass } from '../designStatus.js'
 import RevisionTracker from './RevisionTracker.vue'
 import ProjectFolders from './ProjectFolders.vue'
 import DraftUpload from './DraftUpload.vue'
+import OrderNote from './OrderNote.vue'
 
 const props = defineProps({
   order: Object,
@@ -416,6 +419,7 @@ const props = defineProps({
   defaultInfoExpanded: Boolean,
 })
 const projectFoldersRef = ref(null)
+const orderNote = ref(null)
 const infoExpanded = ref(false)
 const activeTab = ref('files')
 const revisionsOpened = ref(false)
@@ -429,6 +433,7 @@ const deleting = ref(false)
 const saveAccountWork = useAccountWork({ isBusy: () => deleting.value })
 const emit = defineEmits(['updated', 'edit', 'deleted'])
 const api = window.electronAPI
+defineExpose({ confirmLeavingNote: () => orderNote.value?.confirmLeave() ?? true })
 
 function updateCurrentOrder(changes) {
   const { currentUser, order } = props
