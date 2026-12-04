@@ -30,8 +30,14 @@
                 class="order-type-tag"
                 :style="{ color: orderTypeMeta.color, background: `color-mix(in srgb, ${orderTypeMeta.color} 8%, var(--gt-surface))`, borderColor: `color-mix(in srgb, ${orderTypeMeta.color} 24%, var(--gt-border))` }"
               >{{ orderTypeMeta.label }}</span>
-              <h2 class="project-title">{{ order.title || '待客户确认题目' }}</h2>
-              <el-tag v-if="!String(order.title || '').trim()" class="detail-missing-title" type="warning" effect="plain" size="small">待补充题目</el-tag>
+              <h2 class="project-title">
+                <button v-if="hasOrderTitle" type="button" class="title-copy" title="复制题目" @click="copyText(order.title)">
+                  <span>{{ order.title }}</span>
+                  <el-icon class="copy-icon" :size="12" aria-hidden="true"><CopyDocument /></el-icon>
+                </button>
+                <template v-else>待客户确认题目</template>
+              </h2>
+              <el-tag v-if="!hasOrderTitle" class="detail-missing-title" type="warning" effect="plain" size="small">待补充题目</el-tag>
             </div>
 
             <!-- Design status badge -->
@@ -455,6 +461,7 @@ watch(
   (value) => { infoExpanded.value = !!value }
 )
 
+const hasOrderTitle = computed(() => Boolean(String(props.order.title || '').trim()))
 const orderTypeMeta = computed(() => orderTypeMap[props.order.orderType] || orderTypeMap.thesis)
 
 const packageMeta = computed(() => {
@@ -883,6 +890,7 @@ watch(() => props.order.id, loadRevisions, { immediate: true })
 
 /* ─── Info Card ─── */
 .info-card {
+  container: order-info / inline-size;
   background: var(--gt-surface);
   border-radius: 16px;
   border: 1px solid var(--gt-border);
@@ -933,6 +941,7 @@ watch(() => props.order.id, loadRevisions, { immediate: true })
   align-items: center;
   gap: 12px;
   flex: 1;
+  min-width: 0;
 }
 
 .order-type-tag {
@@ -950,6 +959,26 @@ watch(() => props.order.id, loadRevisions, { immediate: true })
   color: var(--gt-text-body);
   line-height: 1.3;
   margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.title-copy {
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.title-copy > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.title-copy .copy-icon {
+  flex-shrink: 0;
 }
 
 /* Design status */
@@ -963,6 +992,16 @@ watch(() => props.order.id, loadRevisions, { immediate: true })
   border-radius: 10px;
   flex-shrink: 0;
 }
+@container order-info (max-width: 480px) {
+  .info-top {
+    flex-direction: column;
+  }
+
+  .title-area {
+    width: 100%;
+  }
+}
+
 .design-info {
   display: flex;
   flex-direction: column;
@@ -1094,7 +1133,8 @@ watch(() => props.order.id, loadRevisions, { immediate: true })
   color: var(--gt-text-heading);
   white-space: nowrap;
 }
-.cell-value.copyable {
+.cell-value.copyable,
+.title-copy {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1104,7 +1144,9 @@ watch(() => props.order.id, loadRevisions, { immediate: true })
   margin: -1px -4px;
   transition: background 0.15s;
 }
-.cell-value.copyable:hover {
+.cell-value.copyable:hover,
+.title-copy:hover,
+.title-copy:focus-visible {
   background: var(--gt-accent-surface);
 }
 .copy-icon {
@@ -1112,7 +1154,9 @@ watch(() => props.order.id, loadRevisions, { immediate: true })
   color: light-dark(#64748b, var(--gt-text-muted));
   transition: opacity 0.15s, color 0.15s;
 }
-.cell-value.copyable:hover .copy-icon {
+.cell-value.copyable:hover .copy-icon,
+.title-copy:hover .copy-icon,
+.title-copy:focus-visible .copy-icon {
   opacity: 1;
   color: light-dark(#4f46e5, #c7d2fe);
 }

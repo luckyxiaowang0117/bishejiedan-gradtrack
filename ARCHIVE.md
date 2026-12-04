@@ -37,6 +37,12 @@
 | 6.5.2 | `gradtrack-6.5.2-arm64.dmg`（macOS Apple 芯片版） | 2026-11-20 |
 | 6.5.4 | `gradtrack-6.5.4-arm64.dmg`（macOS Apple 芯片版） | 2026-11-20 |
 | 6.5.5 | `gradtrack-6.5.5-arm64.dmg`（macOS Apple 芯片版） | 2026-12-01 |
+| 6.5.6 | `gradtrack-6.5.6-arm64.dmg`（macOS Apple 芯片版） | 2026-12-04 |
+
+## 6.5.6 更新说明
+
+- 右侧订单详情支持点击题目复制全文，短题目充分利用可用空间，长题目自然换行。
+- 安装包和完整说明见 [v6.5.6 GitHub Release](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/tag/v6.5.6)。
 
 ## 6.5.5 更新说明
 
