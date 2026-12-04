@@ -21,7 +21,10 @@ npm run build:win
 - **题目快捷复制**：在右侧订单详情中，鼠标悬停在题目上会显示复制图标，点击题目即可复制全文，并显示「已复制」提示。交互与订单编号一致。未填写题目时保留「待客户确认题目」提示。
 - **标题换行优化**：标题充分使用订单类型标签和设计状态之间的空间。短题目有足够空间时完整显示一行，长题目按可用宽度自然换行。复制图标显示前后，行数和断行位置保持一致。详情卡片较窄时，设计状态移到下一行。
 
-macOS Apple 芯片版安装包见 [v6.5.6 GitHub Release](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/tag/v6.5.6)。
+- [下载 Windows 64 位安装包（EXE）](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/download/v6.5.6/gradtrack-setup-6.5.6.exe)
+- [下载 macOS Apple 芯片版安装包（DMG）](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/download/v6.5.6/gradtrack-6.5.6-arm64.dmg)
+
+完整发布说明见 [v6.5.6 GitHub Release](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/tag/v6.5.6)。
 
 ## 6.5.5 更新说明
 
