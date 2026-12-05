@@ -3,6 +3,7 @@
     <!-- Top header bar -->
     <header class="panel-header">
       <div class="header-left">
+        <el-button v-if="showIncomeReturn" size="small" @click="$emit('return-to-income')">返回收益明细</el-button>
         <span class="id-badge">ID: #{{ order.id.toString().padStart(3, '0') }}</span>
         <span v-if="order.orderCode" class="order-code-badge">{{ order.orderCode }}</span>
         <span
@@ -423,6 +424,7 @@ const props = defineProps({
   order: Object,
   currentUser: Object,
   defaultInfoExpanded: Boolean,
+  showIncomeReturn: Boolean,
 })
 const projectFoldersRef = ref(null)
 const orderNote = ref(null)
@@ -437,7 +439,7 @@ const deletePasswordInput = ref(null)
 const deleteError = ref('')
 const deleting = ref(false)
 const saveAccountWork = useAccountWork({ isBusy: () => deleting.value })
-const emit = defineEmits(['updated', 'edit', 'deleted'])
+const emit = defineEmits(['updated', 'edit', 'deleted', 'return-to-income'])
 const api = window.electronAPI
 defineExpose({ confirmLeavingNote: () => orderNote.value?.confirmLeave() ?? true })
 

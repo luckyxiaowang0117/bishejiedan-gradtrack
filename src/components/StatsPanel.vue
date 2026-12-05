@@ -103,7 +103,9 @@
         :key="incomeScopeKey"
         class="chart-card"
         :orders="data.selfIncomeOrders"
-        @navigate-order="$emit('navigate-order', $event)"
+        :scope="incomeScope"
+        :initial-details="incomeDetailsToRestore"
+        @navigate-order="openIncomeOrder"
       />
 
       <!-- Financial Detail Table -->
@@ -485,23 +487,29 @@ import { ref, computed, onMounted, watch, inject } from 'vue'
 import { orderTypeMeta } from '../orderTypeMeta.js'
 import PersonalIncome from './PersonalIncome.vue'
 
-defineEmits(['close', 'navigate-order'])
+const props = defineProps({
+  incomeReturnState: { type: Object, default: null },
+})
+const emit = defineEmits(['close', 'navigate-order'])
+const initialScope = props.incomeReturnState?.scope
+const incomeDetailsToRestore = ref(props.incomeReturnState?.details ?? null)
+const incomeScope = ref({})
 const api = window.electronAPI
 const currentUser = inject('currentUser')
 const data = ref(null)
 const incomeScopeKey = ref(0)
 
 const typeLabelMap = Object.fromEntries(Object.entries(orderTypeMeta).map(([key, type]) => [key, type.label]))
-const timeMode = ref('all')
-const selectedYear = ref(new Date().getFullYear())
-const selectedMonth = ref(new Date().getMonth() + 1)
+const timeMode = ref(initialScope?.month ? 'month' : initialScope?.year ? 'year' : 'all')
+const selectedYear = ref(initialScope?.year ?? new Date().getFullYear())
+const selectedMonth = ref(initialScope?.month ?? new Date().getMonth() + 1)
 const yearList = ref([])
 
 function getCurrentGraduationYear() {
   const now = new Date()
   return now.getMonth() >= 8 ? now.getFullYear() + 1 : now.getFullYear()
 }
-const statsGradYear = ref(getCurrentGraduationYear())
+const statsGradYear = ref(initialScope ? initialScope.graduationYear ?? 'all' : getCurrentGraduationYear())
 const statsGradYearList = ref([])
 
 function getStatsParams() {
@@ -515,7 +523,16 @@ function getStatsParams() {
 function onGradYearChanged(val) {
   if (statsGradYear.value === val) return
   statsGradYear.value = val
+  changeStatsScope()
+}
+
+function changeStatsScope() {
+  incomeDetailsToRestore.value = null
   loadStats()
+}
+
+function openIncomeOrder(id, details) {
+  emit('navigate-order', id, { scope: incomeScope.value, details })
 }
 
 let summaryRequest = 0
@@ -533,6 +550,7 @@ async function loadStats() {
   const summary = await api.getStats(scope)
   if (request !== summaryRequest) return
   data.value = summary
+  incomeScope.value = { graduationYear: scope.graduationYear, year: scope.year, month: scope.month }
   incomeScopeKey.value = request
   if (!summary.handlerOptions.includes(selectedHandler.value)) selectedHandler.value = ''
   if (!summary.receiverOptions.includes(selectedReceiver.value)) selectedReceiver.value = ''
@@ -544,14 +562,14 @@ const monthSelectRef = ref(null)
 
 function onYearChanged() {
   yearSelectRef.value?.blur()
-  loadStats()
+  changeStatsScope()
 }
 function onMonthChanged() {
   monthSelectRef.value?.blur()
-  loadStats()
+  changeStatsScope()
 }
 
-watch(timeMode, loadStats)
+watch(timeMode, changeStatsScope)
 
 const selectedHandler = ref('')
 const handlerData = ref(null)

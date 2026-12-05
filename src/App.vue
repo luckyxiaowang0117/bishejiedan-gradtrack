@@ -86,7 +86,8 @@
 
       <StatsPanel
         v-if="showStats"
-        @close="showStats = false"
+        :income-return-state="incomeReturnState"
+        @close="closeStats"
         @navigate-order="handleStatsOrder"
       />
 
@@ -97,6 +98,8 @@
         :order="selectedOrder"
         :current-user="currentUser"
         :default-info-expanded="orderInfoDefaultExpanded"
+        :show-income-return="!!incomeReturnState"
+        @return-to-income="openStats"
         @updated="loadOrders"
         @edit="openCreateModal"
         @deleted="onOrderDeleted"
@@ -281,6 +284,7 @@ const switchTarget = ref('')
 const showAccountRegistration = ref(false)
 let accountActionBusy = false
 const showStats = ref(false)
+const incomeReturnState = ref(null)
 const syncBusy = ref(false)
 const orderInfoDefaultExpanded = ref(false)
 const prefsReady = ref(false)
@@ -738,7 +742,7 @@ function resetAccountWorkspace() {
   sortMode.value = 'urgency_desc'
   groupMode.value = 'urgency'
   handleResetFilters()
-  showStats.value = false
+  closeStats()
   showSettings.value = false
   showCreateModal.value = false
   editingOrder.value = null
@@ -905,7 +909,7 @@ async function lockAppForPassword(reason = 'manual') {
   forceRegister.value = false
   unlockReason.value = reason
   isLoggedIn.value = false
-  showStats.value = false
+  closeStats()
   showSettings.value = false
   showCreateModal.value = false
   showAccountSwitch.value = false
@@ -934,6 +938,11 @@ async function openStats() {
   showStats.value = true
 }
 
+function closeStats() {
+  showStats.value = false
+  incomeReturnState.value = null
+}
+
 async function handleSelectOrder(id) {
   if (selectedOrderId.value !== id && orderPanel.value && !await orderPanel.value.confirmLeavingNote()) return false
   ++statsOrderRequest
@@ -943,9 +952,9 @@ async function handleSelectOrder(id) {
   return true
 }
 
-async function handleStatsOrder(id) {
+async function handleStatsOrder(id, returnState = null) {
   if (allOrders.value.some(order => order.id === id)) {
-    handleSelectOrder(id)
+    if (await handleSelectOrder(id)) incomeReturnState.value = returnState
     return
   }
 
@@ -959,7 +968,10 @@ async function handleStatsOrder(id) {
       ElMessage.warning('这笔订单已不存在')
       return
     }
-    if (await handleSelectOrder(id)) statsOrder.value = order
+    if (await handleSelectOrder(id)) {
+      statsOrder.value = order
+      incomeReturnState.value = returnState
+    }
   } catch {
     if (request === statsOrderRequest && showStats.value) ElMessage.error('无法打开这笔订单')
   }

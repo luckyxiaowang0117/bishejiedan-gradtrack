@@ -720,15 +720,6 @@ function getSettlementStatsOrders(db, filters, params) {
   })
 }
 
-function getSelfIncomeOrders(db, filters, params) {
-  const scope = `${filters} AND (${statsReceiver} = '本人' OR ${statsHandler} = '本人')`
-  return getSettlementStatsOrders(db, scope, params).map(order => order.receiver === '本人' ? order : {
-    ...order,
-    projectedProfit: order.cashNet,
-    customerDue: 0,
-  })
-}
-
 function getStatsWeek(offset) {
   // Order creation uses UTC, as do the year and month filters.
   const start = new Date()
@@ -2068,7 +2059,7 @@ function registerIpcHandlers() {
       byType,
       receiverOptions: statsPersonOptions(receivers),
       handlerOptions: statsPersonOptions(handlers),
-      selfIncomeOrders: getSelfIncomeOrders(db, w, dateParams),
+      selfIncomeOrders: getSettlementStatsOrders(db, w, dateParams),
     }
   })
 

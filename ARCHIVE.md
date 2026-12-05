@@ -38,6 +38,12 @@
 | 6.5.4 | `gradtrack-6.5.4-arm64.dmg`（macOS Apple 芯片版） | 2026-11-20 |
 | 6.5.5 | `gradtrack-6.5.5-arm64.dmg`（macOS Apple 芯片版） | 2026-12-01 |
 | 6.5.6 | `gradtrack-6.5.6-arm64.dmg`（macOS Apple 芯片版） | 2026-12-04 |
+| 6.5.7 | `gradtrack-6.5.7-arm64.dmg`（macOS Apple 芯片版） | 2026-12-05 |
+
+## 6.5.7 更新说明
+
+- 「本人收益」纳入当前账号统计范围内的全部订单，统一预计收益和实际净额计算，并提供独立明细弹窗。
+- 安装包和完整说明见 [v6.5.7 GitHub Release](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/tag/v6.5.7)。
 
 ## 6.5.6 更新说明
 
