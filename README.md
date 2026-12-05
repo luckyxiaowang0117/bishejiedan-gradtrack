@@ -32,7 +32,10 @@ npm run build:win
 - 支持按订单编号或题目搜索，并按接单人、处理人、收款状态、处理费状态及预计收益筛选。弹窗底部实时汇总筛选结果的订单数、预计收益、实际净额、待收和待付。统计页顶部仍显示当前毕业届与时间范围内的整体汇总。
 - 点击订单进入详情后，可使用「返回收益明细」回到弹窗并恢复原统计范围、筛选条件和排序。
 
-macOS Apple 芯片版安装包见 [v6.5.7 GitHub Release](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/tag/v6.5.7)。
+- [下载 Windows 64 位安装包（EXE）](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/download/v6.5.7/gradtrack-setup-6.5.7.exe)
+- [下载 macOS Apple 芯片版安装包（DMG）](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/download/v6.5.7/gradtrack-6.5.7-arm64.dmg)
+
+完整发布说明见 [v6.5.7 GitHub Release](https://github.com/luckyxiaowang0117/bishejiedan-gradtrack/releases/tag/v6.5.7)。
 
 ## 6.5.6 更新说明
 

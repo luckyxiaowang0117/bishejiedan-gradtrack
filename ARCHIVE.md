@@ -39,6 +39,7 @@
 | 6.5.5 | `gradtrack-6.5.5-arm64.dmg`（macOS Apple 芯片版） | 2026-12-01 |
 | 6.5.6 | `gradtrack-6.5.6-arm64.dmg`（macOS Apple 芯片版） | 2026-12-04 |
 | 6.5.7 | `gradtrack-6.5.7-arm64.dmg`（macOS Apple 芯片版） | 2026-12-05 |
+| 6.5.7 | `gradtrack-setup-6.5.7.exe`（Windows x64） | 2026-12-05 |
 
 ## 6.5.7 更新说明
 
